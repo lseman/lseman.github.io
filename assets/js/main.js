@@ -1,92 +1,3 @@
-/* ==========================================================================
-   main.js – Academic Portfolio for Laio O. Seman
-   ========================================================================== */
-
-document.documentElement.classList.add("js");
-
-/* --------------------------------------------------------------------------
-   Scroll progress bar
-   -------------------------------------------------------------------------- */
-(function initScrollProgress() {
-	const bar = document.getElementById("scroll-progress");
-	if (!bar) return;
-	const update = () => {
-		const scrolled = window.scrollY;
-		const total = document.documentElement.scrollHeight - window.innerHeight;
-		bar.style.width = total > 0 ? `${(scrolled / total) * 100}%` : "0%";
-	};
-	window.addEventListener("scroll", update, { passive: true });
-	update();
-})();
-
-/* --------------------------------------------------------------------------
-   Mobile navigation
-   -------------------------------------------------------------------------- */
-(function initMobileNav() {
-	const btn = document.getElementById("menu-toggle");
-	const nav = document.getElementById("mobile-nav");
-	if (!btn || !nav) return;
-	const closeMenu = () => {
-		btn.setAttribute("aria-expanded", "false");
-		btn.setAttribute("aria-label", "Open navigation menu");
-		btn.classList.remove("is-open");
-		nav.classList.remove("is-open");
-	};
-
-	btn.addEventListener("click", () => {
-		const isOpen = btn.getAttribute("aria-expanded") === "true";
-		btn.setAttribute("aria-expanded", String(!isOpen));
-		btn.setAttribute("aria-label", isOpen ? "Open navigation menu" : "Close navigation menu");
-		btn.classList.toggle("is-open", !isOpen);
-		nav.classList.toggle("is-open", !isOpen);
-	});
-
-	// Close when a link is tapped
-	nav.querySelectorAll("a").forEach((a) => {
-		a.addEventListener("click", closeMenu);
-	});
-
-	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape") closeMenu();
-	});
-
-	window.addEventListener("resize", () => {
-		if (window.innerWidth > 768) closeMenu();
-	});
-})();
-
-/* --------------------------------------------------------------------------
-   Scroll reveal
-   -------------------------------------------------------------------------- */
-(function initReveal() {
-	const els = document.querySelectorAll(".reveal");
-	if (!("IntersectionObserver" in window)) {
-		els.forEach((el) => el.classList.add("show"));
-		return;
-	}
-
-	const obs = new IntersectionObserver(
-		(entries) => {
-			entries.forEach((e) => {
-				if (e.isIntersecting) e.target.classList.add("show");
-			});
-		},
-		{ threshold: 0.1 },
-	);
-	els.forEach((el) => obs.observe(el));
-})();
-
-/* --------------------------------------------------------------------------
-   Header scroll effect
-   -------------------------------------------------------------------------- */
-(function initHeaderScroll() {
-	const header = document.getElementById("site-header");
-	if (!header) return;
-	const toggle = () => header.classList.toggle("scrolled", window.scrollY > 50);
-	window.addEventListener("scroll", toggle, { passive: true });
-	toggle();
-})();
-
 /* --------------------------------------------------------------------------
    Project search
    -------------------------------------------------------------------------- */
@@ -95,11 +6,12 @@ document.documentElement.classList.add("js");
 	const cards = document.querySelectorAll("[data-search]");
 	if (!input) return;
 	input.addEventListener("input", (e) => {
-		const q = e.target.value.toLowerCase();
+		const q = e.target.value.trim().toLowerCase();
 		cards.forEach((card) => {
 			const match = card.getAttribute("data-search").toLowerCase().includes(q);
-			card.style.display = match ? "block" : "none";
+			card.hidden = !match;
 		});
+ document.querySelector("#no-projects").hidden = [...cards].some(card=>!card.hidden);
 	});
 })();
 
@@ -124,11 +36,6 @@ const authorDataReady = new Promise((resolve) => {
 });
 
 /* — helpers — */
-function truncate(text, max) {
-	if (!text) return "";
-	return text.length > max ? text.slice(0, max) + "..." : text;
-}
-
 function escapeHtml(value) {
 	return String(value ?? "").replace(
 		/[&<>"']/g,
@@ -160,74 +67,10 @@ function safeInteger(value) {
 	return Number.isFinite(number) ? Math.max(0, Math.round(number)) : null;
 }
 
-/* --------------------------------------------------------------------------
-   Generate a pseudo git hash from a paper's title (deterministic)
-   -------------------------------------------------------------------------- */
-function generatePubHash(p) {
-	if (!p || !p.title) return "0000000";
-	let hash = 0;
-	const s = p.title.toLowerCase().replace(/[^a-z0-9]/g, "");
-	for (let i = 0; i < s.length; i++) {
-		hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
-	}
-	return (hash & 0x7fffffff).toString(16).padStart(7, "0");
-}
-
-/* --------------------------------------------------------------------------
-   Format date like git log: "Mar 15, 2026" or just the year
-   -------------------------------------------------------------------------- */
-function formatDate(year, month) {
-	if (!year) return "";
-	const months = [
-		"Jan",
-		"Feb",
-		"Mar",
-		"Apr",
-		"May",
-		"Jun",
-		"Jul",
-		"Aug",
-		"Sep",
-		"Oct",
-		"Nov",
-		"Dec",
-	];
-	if (month && month >= 1 && month <= 12) {
-		return `${months[month - 1]} ${month}, ${year}`;
-	}
-	return String(year);
-}
-
 /* — DOM refs — */
 const STATUS = document.getElementById("pub-status");
 const LIST = document.getElementById("pub-list");
 const EMPTY = document.getElementById("pub-empty");
-/* — Fallback data — */
-const FALLBACK_PUBLICATIONS = [
-	{
-		title:
-			"BALDES: A Rust branch-and-cut-and-price solver for vehicle routing problems",
-		year: 2024,
-		venue: "GitHub Repository",
-		url: "https://github.com/lseman/baldes",
-		authors: ["Laio O. Seman"],
-		abstract:
-			"Rust implementation of bucket-graph labeling algorithms for vehicle routing problems.",
-		citationCount: null,
-	},
-	{
-		title:
-			"ForeBlocks: Modular Deep Learning Library for Time Series Forecasting",
-		year: 2024,
-		venue: "PyPI Package",
-		url: "https://github.com/lseman/foreblocks",
-		authors: ["Laio O. Seman"],
-		abstract:
-			"Flexible PyTorch-based library for time series forecasting with multiple neural architectures.",
-		citationCount: null,
-	},
-];
-
 /* — Semantic Scholar — */
 async function trySemanticScholar() {
 	const CACHE_KEY = "semantic_scholar_pubs_v1";
@@ -315,6 +158,7 @@ async function tryLocalPublicationsJson() {
 /* — Render publications list — */
 /* Classify a paper into a research area tag based on title/venue keywords */
 function classifyPaper(p) {
+ if (p.area) return p.area;
 	const text = (
 		(p.title || "") +
 		" " +
@@ -338,7 +182,7 @@ const paperQuery = document.getElementById("paper-query");
 const paperCount = document.getElementById("paper-count");
 const paperFilters = document.querySelectorAll(".pub-filter-btn");
 let indexedPapers = null;
-let paperArea = "all";
+let paperArea = "selected";
 
 function renderPublications(items) {
 	indexedPapers = [...(items || [])].sort((a, b) => (b.year || 0) - (a.year || 0));
@@ -350,20 +194,18 @@ function showMatchingPapers() {
 	if (!indexedPapers || !LIST) return;
 	const terms = paperQuery.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
 	const matches = indexedPapers.filter((paper) => {
-		if (paperArea !== "all" && classifyPaper(paper) !== paperArea) return false;
+		if(paperArea==="selected") return paper.selected;
+if (paperArea !== "all" && classifyPaper(paper) !== paperArea) return false;
 		const authors = (paper.authors || []).map(author => typeof author === "string" ? author : author.name);
 		const text = [paper.title, ...authors, paper.venue, paper.year].join(" ").toLowerCase();
 		return terms.every(term => text.includes(term));
 	});
-	const top = terms.length || paperArea !== "all" ? matches : matches.slice(0, 10);
-	LIST.replaceChildren();
-	EMPTY.classList.toggle("hidden", matches.length > 0);
-	paperCount.textContent = top.length < matches.length
-		? `Showing the latest ${top.length} of ${matches.length}. Search all indexed papers above.`
-		: `${matches.length} ${matches.length === 1 ? "result" : "results"}`;
 
-	if (LIST) {
-		top.forEach((p, idx) => {
+ LIST.replaceChildren();
+ EMPTY.classList.toggle("hidden",matches.length>0);
+ paperCount.textContent=matches.length+(matches.length===1?" paper":" papers");
+if (LIST) {
+		matches.forEach((p, idx) => {
 			const li = document.createElement("li");
 			const area = classifyPaper(p);
 			li.className = "pub-card reveal";
@@ -376,21 +218,8 @@ function showMatchingPapers() {
 			const citationCount = safeInteger(p.citationCount);
 			const tagLabel = area === "or" ? "OR" : area === "ml" ? "ML" : "TS";
 
-			// Generate a pseudo git hash from the title
-			const hash = generatePubHash(p);
-
 			// Display only the publication year supplied by the source.
 			const dateStr = year ? String(year) : "";
-
-			// Build tags
-			const tags = [tagLabel];
-			if (p.keywords && Array.isArray(p.keywords)) {
-				const kw = p.keywords.slice(0, 3).map(escapeHtml).join(" tag: ");
-				if (kw) tags.push("tag: " + kw);
-			}
-
-			// HEAD marker on most recent
-			const headMark = idx === 0 ? " (HEAD → latest)" : "";
 
 			// Split title into main + subtitle if it has " - "
 			let mainTitle = title;
@@ -434,17 +263,13 @@ function showMatchingPapers() {
 		  : "";
 
 		li.innerHTML = `
-        <div class="pub-gitlog">
+        <div class="pub-margin">${p.illustration ? `<svg aria-hidden="true"><use href="#paper-${escapeHtml(p.illustration)}"/></svg>` : ""}<time>${dateStr}</time><span>${tagLabel}</span></div><div class="pub-gitlog">
           <div class="pub-gitlog-line">
-            <span class="pub-hash mono">${hash}</span>${headMark ? `<span class="pub-head mono">${headMark}</span>` : ""}
             <span class="pub-title-main">${titleLine}</span>
-            ${citationText ? `<button type="button" class="cite-btn" aria-expanded="false" aria-controls="citation-${idx}">Cite</button>` : ""}
+            ${citationText ? `<button type="button" class="cite-btn" aria-expanded="false" aria-controls="citation-${idx}">[ cite ]</button>` : ""}
           </div>
-          <div class="pub-gitlog-meta">
-            ${dateStr ? `<span class="pub-date mono">${dateStr}</span>` : ""}
-            ${tags.map((t) => `<span class="pub-tag-git">${t}</span>`).join(" ")}
-          </div>
-          ${Array.isArray(p.authors) && p.authors.length ? `<p class="pub-authors">${p.authors.map((author) => escapeHtml(typeof author === "string" ? author : author.name || "")).join(", ")}</p>` : ""}
+
+          ${Array.isArray(p.authors) && p.authors.length ? `<p class="pub-authors">${p.authors.map((author) => escapeHtml(typeof author === "string" ? author : author.name || "").replace(/^(L\.|Laio).*Seman$/i, "<strong>$&</strong>")).join(", ")}</p>` : ""}
           ${abstract ? `<div class="pub-gitlog-desc">${abstract}${abstract.length >= 160 ? "…" : ""}</div>` : ""}
           ${citationText ? `<div id="citation-${idx}" class="pub-citation-block" hidden>
             <div class="citation-apa"><p>${citationText}</p></div>
@@ -454,7 +279,7 @@ function showMatchingPapers() {
           <div class="pub-gitlog-footer">
             ${venue ? `<span class="pub-venue">${venue}</span>` : ""}
             ${citationCount ? `<span class="pub-cite-badge">${citationCount} citations</span>` : ""}
-            ${url ? `<a href="${url}" target="_blank" rel="noopener noreferrer" class="pub-link-btn" aria-label="Read ${title}">↗</a>` : ""}
+            ${url ? `<a href="${url}" target="_blank" rel="noopener noreferrer" class="pub-link-btn" aria-label="Read ${title}">Read ↗</a>` : ""}
           </div>
         </div>
       `;
@@ -484,11 +309,15 @@ function showMatchingPapers() {
 
 }
 
-paperQuery.addEventListener("input", showMatchingPapers);
+paperQuery.addEventListener("input", ()=>{
+if(paperArea==="selected") document.querySelector('[data-filter="all"]').click();
+else showMatchingPapers();
+});
 for (const button of paperFilters) {
 	button.setAttribute("aria-pressed", String(button.dataset.filter === paperArea));
 	button.addEventListener("click", () => {
 		paperArea = button.dataset.filter;
+ if(paperArea==="selected")paperQuery.value="";
 		for (const filter of paperFilters) {
 			const selected = filter.dataset.filter === paperArea;
 			filter.classList.toggle("active", selected);
@@ -533,24 +362,11 @@ function renderRepos(repos) {
 			card.target = "_blank";
 			card.rel = "noopener noreferrer";
 		}
-		card.innerHTML = `
-			<div class="jcard-inner">
-				<p><span class="jbrace">{</span></p>
-				<p class="jcard-field"><span class="j-key">"name"</span><span class="j-punc"> : </span><span class="jcard-name">"${repoName}"</span><span class="j-punc"> ,</span></p>
-				<p class="jcard-field"><span class="j-key">"what"</span><span class="j-punc"> : </span><span class="j-str">"${repoDescription}"</span><span class="j-punc"> ,</span></p>
-				<p class="jcard-field"><span class="j-key">"language"</span><span class="j-punc"> : </span>${repoLanguage ? `<span class="j-val">"${repoLanguage}"</span>` : `<span class="repo-json-null">null</span>`}<span class="j-punc"> , </span><span class="j-key">"stars"</span><span class="j-punc"> : </span><span class="repo-json-number">${stars}</span></p>
-				<p><span class="jbrace">}</span> ${repoUrl ? `<span class="jcard-arrow">↗</span>` : ""}</p>
-			</div>
-    `;
+
+card.innerHTML = `<h3>${repoName}</h3><p>${repoDescription}</p><small>${repoLanguage} · ★ ${stars}</small>`;
 		GH_LIST.appendChild(card);
 	}
 	if (GH_STATUS) GH_STATUS.textContent = "Loaded";
-	// Update profile stat with real repo count
-	const reposEl = document.getElementById("stat-repos");
-	if (reposEl) {
-		reposEl.dataset.target = ownRepos.length;
-		animateCountUp(reposEl, ownRepos.length, "");
-	}
 }
 
 async function tryGitHubAPI() {
@@ -591,47 +407,11 @@ async function tryGitHubAPI() {
 	return data;
 }
 
-/* --------------------------------------------------------------------------
-   Profile stat counters — defined BEFORE loadScholarMetrics so the hook
-   exists when the cached-metrics path fires synchronously.
-   -------------------------------------------------------------------------- */
-function animateCountUp(el, target, suffix) {
-	const duration = 1400;
-	const start = performance.now();
-	function step(now) {
-		const p = Math.min((now - start) / duration, 1);
-		const ease = 1 - (1 - p) ** 3;
-		el.textContent = Math.round(ease * target) + (suffix || "");
-		if (p < 1) requestAnimationFrame(step);
-	}
-	requestAnimationFrame(step);
+function updateProfileStats({ citationCount, paperCount, hIndex }) {
+const stats = [[citationCount,"citations"],[paperCount,"papers"],[hIndex,"h-index"]]
+.filter(([value])=>value!=null).map(([value,label])=>value.toLocaleString()+" "+label);
+if(stats.length) document.querySelector("#metrics").textContent="Semantic Scholar · "+stats.join(" · ");
 }
-
-function updateProfileStats({ citationCount, paperCount, hIndex } = {}) {
-	// hero card stats
-	const citEl = document.getElementById("stat-citations");
-	const papersEl = document.getElementById("stat-papers");
-	const hEl = document.getElementById("stat-hindex");
-	const reposEl = document.getElementById("stat-repos");
-	if (citEl && citationCount != null) animateCountUp(citEl, citationCount, "");
-	if (papersEl && paperCount != null) {
-		papersEl.dataset.target = paperCount;
-		animateCountUp(papersEl, paperCount, "");
-	}
-	if (hEl && hIndex != null) animateCountUp(hEl, hIndex, "");
-	if (reposEl && reposEl.dataset.target)
-		animateCountUp(reposEl, parseInt(reposEl.dataset.target, 10), "");
-
-	// publications sidebar stats
-	const gsCit = document.getElementById("gs-citations");
-	const gsH = document.getElementById("gs-hindex");
-	const gsPap = document.getElementById("gs-papers");
-	if (gsCit && citationCount != null) animateCountUp(gsCit, citationCount, "");
-	if (gsH && hIndex != null) animateCountUp(gsH, hIndex, "");
-	if (gsPap && paperCount != null) animateCountUp(gsPap, paperCount, "");
-}
-window.__updateProfileStats = updateProfileStats;
-
 /* --------------------------------------------------------------------------
    Scholar metrics (via Semantic Scholar)
    -------------------------------------------------------------------------- */
@@ -642,7 +422,7 @@ window.__updateProfileStats = updateProfileStats;
 	try {
 		const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
 		if (cached && Date.now() - cached.ts < TTL_MS) {
-			window.__updateProfileStats(cached.data);
+			updateProfileStats(cached.data);
 			return;
 		}
 	} catch {
@@ -701,7 +481,7 @@ window.__updateProfileStats = updateProfileStats;
 				detail.citationCount ?? authorSnapshot?.citationCount ?? null,
 			paperCount: detail.paperCount ?? null,
 		};
-		window.__updateProfileStats(data);
+		updateProfileStats(data);
 		try {
 			localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
 		} catch {
@@ -715,7 +495,7 @@ window.__updateProfileStats = updateProfileStats;
 /* --------------------------------------------------------------------------
    Word cloud
    -------------------------------------------------------------------------- */
-const CLOUD_STATUS = document.getElementById("cloud-status");
+
 const TOP_TERMS_OL = document.getElementById("top-terms");
 
 const STOP = new Set(
@@ -771,7 +551,8 @@ function renderWordCloud(pairs) {
 	const canvas = document.getElementById("wordcloud");
 	if (!canvas) return false;
 	if (typeof window.WordCloud !== "function") return false;
-	const rect = canvas.getBoundingClientRect();
+	canvas.hidden=false;
+ const rect = canvas.getBoundingClientRect();
 	const ratio = window.devicePixelRatio || 1;
 	canvas.width = rect.width * ratio;
 	canvas.height = rect.height * ratio;
@@ -795,47 +576,39 @@ function renderWordCloud(pairs) {
 	return true;
 }
 
-function buildAndRenderCloudFrom(items) {
-	try {
-		if (CLOUD_STATUS) CLOUD_STATUS.textContent = "Building…";
-		const pairs = topN(computeFrequencies(buildCorpus(items)), 60);
-		if (window.__updateHeroTetrisTerms) {
-			window.__updateHeroTetrisTerms(pairs.map(([term]) => term));
-		}
-		renderTopTerms(TOP_TERMS_OL, pairs);
-		const rendered = renderWordCloud(pairs);
-		if (CLOUD_STATUS) {
-			CLOUD_STATUS.textContent = rendered ? "Loaded" : "Unavailable";
-		}
-	} catch {
-		if (CLOUD_STATUS) CLOUD_STATUS.textContent = "Unavailable";
-	}
-}
 
+const topics=document.querySelector("#topics");
+function buildAndRenderCloudFrom(items) {
+const pairs=topN(computeFrequencies(buildCorpus(items)),60);
+renderTopTerms(TOP_TERMS_OL,pairs);
+topics.hidden=!pairs.length;
+topics.ontoggle=()=>{
+if(topics.open) document.querySelector("#wordcloud").hidden=!renderWordCloud(pairs);
+};
+if(topics.open) topics.ontoggle();
+}
+document.querySelectorAll(".area").forEach(link=>link.addEventListener("click",()=>{
+paperQuery.value="";
+document.querySelector('[data-filter="'+link.dataset.area+'"]').click();
+}));
 /* --------------------------------------------------------------------------
    Init data loaders
    -------------------------------------------------------------------------- */
 (async () => {
-	try {
-		if (STATUS) STATUS.textContent = "Loading from cache...";
-		const items = await trySemanticScholar();
-		if (STATUS) STATUS.textContent = "Loaded from Semantic Scholar";
-		renderPublications(items);
-		// Note: _authorDataResolve was already called inside trySemanticScholar
-	} catch (e1) {
-		console.log("Semantic Scholar failed:", e1.message);
-		_authorDataResolve(null); // unblock metrics loader immediately on failure
-		try {
-			if (STATUS) STATUS.textContent = "Trying local file...";
-			const items = await tryLocalPublicationsJson();
-			if (STATUS) STATUS.textContent = "Loaded from local file";
-			renderPublications(items);
-		} catch (e2) {
-			console.log("Local file failed:", e2.message);
-			if (STATUS) STATUS.textContent = "Index offline · showing related software";
-			renderPublications(FALLBACK_PUBLICATIONS);
-		}
-	}
+const live = trySemanticScholar().catch(()=>{_authorDataResolve(null);return [];});
+const selected=(await tryLocalPublicationsJson().catch(()=>[])).map(p=>({...p,selected:true}));
+if(selected.length)renderPublications(selected);
+else document.querySelector('[data-filter="all"]').click();
+const recent=await live;
+const titles=new Set(selected.map(p=>p.title.toLowerCase()));
+if(recent.length){
+const combined=[...selected,...recent.filter(p=>!titles.has(p.title.toLowerCase()))];
+if(paperArea==="selected" && selected.length){
+ indexedPapers=combined.sort((a,b)=>b.year-a.year);
+ buildAndRenderCloudFrom(indexedPapers);
+}else renderPublications(combined);
+}
+if(!selected.length&&!recent.length) STATUS.textContent="Index unavailable. Visit Google Scholar for the full list.";
 })();
 
 (async () => {
@@ -861,196 +634,9 @@ function buildAndRenderCloudFrom(items) {
 				"text-orange-600",
 			);
 		}
-		const section = document.getElementById("github");
-		if (section) {
-			const msg = document.createElement("div");
-			msg.className =
-				"text-sm bg-orange-50 border border-orange-200 rounded-lg p-4 mb-8 max-w-2xl";
-			msg.innerHTML = `
-        <p class="font-semibold mb-1">GitHub API temporarily unavailable</p>
-        <p class="text-xs text-slate-600">This usually means rate limiting. The page will use cached data if available.</p>
-      `;
-			const container = section.querySelector(".container");
-			if (container && container.children[1])
-				container.insertBefore(msg, container.children[1]);
-		}
-	}
+
+}
 })();
-
-/* --------------------------------------------------------------------------
-   Hero role typewriter (terminal prompt) — cycles descriptions
-   -------------------------------------------------------------------------- */
-(function initHeroRoleTypewriter() {
-	const el = document.getElementById("hero-role-typed");
-	if (!el) return;
-
-	const phrases = [
-		"Researcher and lecturer working across Operations Research, Machine Learning, and time-series forecasting.",
-		"I build optimization algorithms, forecasting models, and research software.",
-		"Branch-and-price, decomposition, and learning-aware decision methods.",
-		"Interactive explainers for complex ideas in OR and ML.",
-	];
-
-	let phraseIdx = 0,
-		charIdx = 0,
-		deleting = false;
-
-	// Reserve the tallest phrase's height so typing never re-wraps the
-	// paragraph into a new height, which shifted the hero layout every tick.
-	const box = el.closest("p") || el.parentElement;
-	function reserveHeight() {
-		const prev = el.textContent;
-		box.style.minHeight = "";
-		let max = 0;
-		for (const p of phrases) {
-			el.textContent = p;
-			max = Math.max(max, box.offsetHeight);
-		}
-		el.textContent = prev;
-		box.style.minHeight = max + "px";
-	}
-	reserveHeight();
-	let resizeTimer;
-	window.addEventListener("resize", () => {
-		clearTimeout(resizeTimer);
-		resizeTimer = setTimeout(reserveHeight, 150);
-	});
-
-	function tick() {
-		const current = phrases[phraseIdx];
-		if (!deleting) {
-			charIdx++;
-			el.textContent = current.slice(0, charIdx);
-			if (charIdx === current.length) {
-				deleting = true;
-				setTimeout(tick, 2500);
-				return;
-			}
-			setTimeout(tick, 40);
-		} else {
-			charIdx--;
-			el.textContent = current.slice(0, charIdx);
-			if (charIdx === 0) {
-				deleting = false;
-				phraseIdx = (phraseIdx + 1) % phrases.length;
-				setTimeout(tick, 500);
-				return;
-			}
-			setTimeout(tick, 20);
-		}
-	}
-
-	setTimeout(tick, 2000);
-})();
-
-/* --------------------------------------------------------------------------
-   Hero name typewriter — types "Laio O. Seman" then blinks cursor
-   -------------------------------------------------------------------------- */
-(function initHeroNameTypewriter() {
-	const textEl = document.getElementById("hero-name-typed");
-	const cursorEl = document.getElementById("hero-name-cursor");
-	if (!textEl || !cursorEl) return;
-
-	const name = "Laio O. Seman";
-	let i = 0;
-
-	cursorEl.style.opacity = "1";
-
-	function typeNext() {
-		if (i < name.length) {
-			textEl.textContent = name.slice(0, ++i);
-			setTimeout(typeNext, i === 1 ? 120 : 80 + Math.random() * 60);
-		}
-		// once done, cursor stays and blinks via CSS animation
-	}
-
-	setTimeout(typeNext, 300);
-})();
-
-/* --------------------------------------------------------------------------
-   Active nav highlight on scroll (IDE tab style)
-   -------------------------------------------------------------------------- */
-(function initActiveNav() {
-	const header = document.getElementById("site-header");
-	const tabs = Array.from(document.querySelectorAll('.ide-tab[href^="#"]'));
-	const secs = tabs
-		.map((a) => document.getElementById(a.getAttribute("href").slice(1)))
-		.filter(Boolean);
-
-	if (!header || !tabs.length || !secs.length) return;
-
-	const sectionLinks = [...tabs, ...document.querySelectorAll(".mobile-ide-tab")];
-	const setActive = (id) => {
-		for (const link of sectionLinks) {
-			if (link.hash === "#" + id) link.setAttribute("aria-current", "location");
-			else link.removeAttribute("aria-current");
-		}
-	};
-
-	const pickMostVisible = () => {
-		const topPad = header.offsetHeight + 80; // extra offset for IDE chrome
-		let bestSection = null,
-			bestScore = -Infinity;
-		for (const section of secs) {
-			const rect = section.getBoundingClientRect();
-			const vh = window.innerHeight;
-			if (rect.bottom < topPad || rect.top > vh) continue;
-			const visibleTop = Math.max(rect.top, topPad);
-			const visibleBottom = Math.min(rect.bottom, vh);
-			const visibleHeight = Math.max(0, visibleBottom - visibleTop);
-			if (visibleHeight <= 0) continue;
-			const score =
-				(visibleHeight / rect.height) * 2 -
-				(Math.abs((rect.top + rect.bottom) / 2 - vh / 2) / vh) * 0.5;
-			if (score > bestScore) {
-				bestScore = score;
-				bestSection = section;
-			}
-		}
-		if (bestSection) setActive(bestSection.id);
-	};
-
-	window.addEventListener(
-		"scroll",
-		() => {
-			clearTimeout(window._scrollNavTimeout);
-			window._scrollNavTimeout = setTimeout(pickMostVisible, 100);
-		},
-		{ passive: true },
-	);
-
-	pickMostVisible();
-})();
-
-/* --------------------------------------------------------------------------
-   Terminal / Tetris click-to-bring-front
-   -------------------------------------------------------------------------- */
-(function initTerminalFocus() {
-	const windows = [...document.querySelectorAll("#top .terminal-window, #top .tetris-window")];
-	if (!windows.length) return;
-
-	const bringToFront = (activeWindow) => {
-		windows.forEach((windowEl) => {
-			const isActive = windowEl === activeWindow;
-			windowEl.classList.toggle("terminal-focused", isActive);
-			windowEl.closest(".hero-shell, .hero-tetris, .hero-cubesat")?.classList.toggle("hero-window-front", isActive);
-		});
-	};
-
-	windows.forEach((windowEl) => {
-		windowEl.addEventListener("pointerdown", () => bringToFront(windowEl));
-		windowEl.addEventListener("focusin", () => bringToFront(windowEl));
-		windowEl.addEventListener("keydown", (event) => {
-			if (event.target !== windowEl || (event.key !== "Enter" && event.key !== " ")) return;
-			event.preventDefault();
-			bringToFront(windowEl);
-		});
-	});
-})();
-
-/* --------------------------------------------------------------------------
-   Partnerships — flat world projection
-   -------------------------------------------------------------------------- */
 (function initPartnershipsMap() {
 	const map = document.getElementById("partnership-map");
 	const legend = document.getElementById("globe-legend");
@@ -1191,22 +777,4 @@ function buildAndRenderCloudFrom(items) {
 			el.classList.toggle("is-highlighted", active && (el.dataset.institution === id || (id === HUB_ID && el.classList.contains("map-route"))));
 		});
 	});
-})();
-
-/* --------------------------------------------------------------------------
-   Pause looping CSS animations in sections that are offscreen, so they stop
-   costing style/paint work every frame while the CubeSat animates.
-   -------------------------------------------------------------------------- */
-(function pauseOffscreenAnimations() {
-	if (!("IntersectionObserver" in window)) return;
-	const io = new IntersectionObserver(
-		(entries) =>
-			entries.forEach((e) =>
-				e.target.classList.toggle("anim-paused", !e.isIntersecting),
-			),
-		{ rootMargin: "100px 0px" },
-	);
-	document
-		.querySelectorAll("main section, .ascii-sep, footer")
-		.forEach((s) => io.observe(s));
 })();
