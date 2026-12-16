@@ -11,6 +11,7 @@ on:
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -38,6 +39,28 @@ jobs:
         with:
           # Upload entire repository
           path: '.'
+      # Artifact uploads can finish before the REST API exposes their metadata.
+      - name: Wait for Pages artifact metadata
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const attempts = 12;
+            for (let attempt = 1; attempt <= attempts; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo,
+                run_id: context.runId,
+                name: 'github-pages',
+              });
+              if (data.artifacts.some(artifact => artifact.name === 'github-pages' && !artifact.expired)) {
+                core.info('Pages artifact metadata is available.');
+                return;
+              }
+              if (attempt < attempts) {
+                core.info(`Pages artifact metadata is not visible yet (${attempt}/${attempts}); retrying in 5 seconds.`);
+                await new Promise(resolve => setTimeout(resolve, 5000));
+              }
+            }
+            core.setFailed('Pages artifact metadata did not become available within 55 seconds.');
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
