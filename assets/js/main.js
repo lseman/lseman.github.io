@@ -582,10 +582,7 @@ function buildAndRenderCloudFrom(items) {
 const pairs=topN(computeFrequencies(buildCorpus(items)),60);
 renderTopTerms(TOP_TERMS_OL,pairs);
 topics.hidden=!pairs.length;
-topics.ontoggle=()=>{
-if(topics.open) document.querySelector("#wordcloud").hidden=!renderWordCloud(pairs);
-};
-if(topics.open) topics.ontoggle();
+document.querySelector("#wordcloud").hidden=!pairs.length || !renderWordCloud(pairs);
 }
 document.querySelectorAll(".area").forEach(link=>link.addEventListener("click",()=>{
 paperQuery.value="";
